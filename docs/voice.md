@@ -63,6 +63,10 @@ bounded mirror until native dismisses them, so reconnect preserves an active
 alarm. Assist Core timers are memory-only: a Home Assistant restart returns an
 empty timer snapshot and does not recreate timers.
 
+Tacktab supports both the synchronous timer controls in Core 2026.10 and
+the asynchronous controls in 2026.12. The bridge serializes commands per
+tablet so a retry cannot extend a timer twice while Core is updating it.
+
 ## Migrate from Voice Satellite
 
 Two WebSocket commands serve the native migration wizard. Both require an

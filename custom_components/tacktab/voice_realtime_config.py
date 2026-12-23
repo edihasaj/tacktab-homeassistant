@@ -97,7 +97,10 @@ def _migrate_legacy_keys(hass: Any, entry: Any) -> dict[str, str]:
 
 def key_transport_allowed(hass: Any, connection: Any, entry: Any) -> bool:
     """Verify the actual HA websocket request, never a client-provided claim."""
-    handler = getattr(getattr(connection, "send_message", None), "__self__", None)
+    # Newer Core wraps the transport callback in ActiveConnection.send_message.
+    # Only the underlying server handler owns the actual handshake request.
+    sender = getattr(connection, "_send_message", None) or getattr(connection, "send_message", None)
+    handler = getattr(sender, "__self__", None)
     request = getattr(handler, "_request", None)
     if request is not None and bool(getattr(request, "secure", False)):
         return True

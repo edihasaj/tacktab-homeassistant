@@ -3,7 +3,7 @@
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import intent
 from homeassistant.setup import async_setup_component
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.tacktab.const import DOMAIN
 from custom_components.tacktab.voice_setup import VOICE_ENTRY_KEY, VOICE_ENTRY_PLATFORM, VOICE_ENTRY_SLOTS
@@ -91,12 +91,12 @@ async def test_voice_timer_adapter_uses_real_hass_start_timer_and_exact_id_actio
     adapter = device.timer_adapter
     assert native.events[-1]["change"] == "started"
 
-    adapter.action("pause", timer_id, "pause", None)
+    await adapter.action("pause", timer_id, "pause", None)
     assert manager.timers[timer_id].is_active is False
-    adapter.action("resume", timer_id, "resume", None)
+    await adapter.action("resume", timer_id, "resume", None)
     assert manager.timers[timer_id].is_active is True
-    adapter.action("add", timer_id, "add", 30)
-    adapter.action("subtract", timer_id, "subtract", 10)
+    await adapter.action("add", timer_id, "add", 30)
+    await adapter.action("subtract", timer_id, "subtract", 10)
     assert manager.timers[timer_id].created_seconds == 150
     assert manager.timers[timer_id].seconds == 140
 
@@ -105,7 +105,7 @@ async def test_voice_timer_adapter_uses_real_hass_start_timer_and_exact_id_actio
     timers, ringing = adapter.snapshot()
     assert timers[-1]["timer_id"] == timer_id
     assert ringing == [timer_id]
-    adapter.action("dismiss", timer_id, "dismiss", None)
+    await adapter.action("dismiss", timer_id, "dismiss", None)
     assert native.events[-1]["change"] == "dismissed"
 
 

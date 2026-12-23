@@ -672,7 +672,7 @@ class VoiceBridge:
             adapter = getattr(session.device, "timer_adapter", None)
             if adapter is None:
                 raise VoiceBridgeError("timer_not_found", "Timer support is unavailable")
-            connection.send_result(msg["id"], adapter.action(msg["request_id"], msg["timer_id"], msg["action"], msg.get("seconds")))
+            connection.send_result(msg["id"], await adapter.action(msg["request_id"], msg["timer_id"], msg["action"], msg.get("seconds")))
         elif command in ("voice_profile_get", "voice_profile_update"):
             from .voice_profile_bridge import async_handle_profile_command
 

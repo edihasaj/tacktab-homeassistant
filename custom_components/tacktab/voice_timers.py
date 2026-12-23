@@ -1,8 +1,10 @@
-"""Narrow Home Assistant 2026.10 timer compatibility adapter for Tacktab voice."""
+"""Narrow Home Assistant timer compatibility adapter for Tacktab voice."""
 
 from __future__ import annotations
 
+import asyncio
 from collections import OrderedDict
+from datetime import timedelta
 from typing import Any
 
 from homeassistant.core import HomeAssistant, callback
@@ -24,7 +26,7 @@ class VoiceTimerAdapter:
         self._active: dict[str, bool] = {}
         self._fired: dict[str, tuple[Any, ...]] = {}
         self._totals: dict[str, int] = {}
-        self._override: str | None = None
+        self._action_lock = asyncio.Lock()
         self._request_results: OrderedDict[str, dict[str, int]] = OrderedDict()
         self._unsub = None
 
@@ -87,7 +89,6 @@ class VoiceTimerAdapter:
     @callback
     def _on_timer_event(self, event_type: Any, timer: Any) -> None:
         change = str(event_type).split(".")[-1].lower()
-        override, self._override = self._override, None
         timer_id = str(timer.id)
         previous_active = self._active.get(timer_id)
         self._active[timer_id] = bool(timer.is_active)
@@ -102,7 +103,7 @@ class VoiceTimerAdapter:
             while len(self.ringing) > 64:
                 self.ringing.popitem(last=False)
         self._fire(
-            self._event_type(change, override, previous_active, timer_data),
+            self._event_type(change, previous_active, timer_data),
             timer_data,
             raw_change=change,
         )
@@ -110,10 +111,8 @@ class VoiceTimerAdapter:
             session.emit({"event": "timer", "change": change, "timer": timer_data, "timer_revision": self.device.timer_revision})
 
     @staticmethod
-    def _event_type(change: str, override: str | None, previous_active: bool | None, timer_data: dict[str, Any]) -> str:
+    def _event_type(change: str, previous_active: bool | None, timer_data: dict[str, Any]) -> str:
         """Name the transition, including pause and resume from Core's ``updated``."""
-        if override is not None:
-            return override
         if change == "updated" and previous_active is not None:
             if previous_active and not timer_data["is_active"]:
                 return "paused"
@@ -164,8 +163,12 @@ class VoiceTimerAdapter:
             },
         )
 
-    def action(self, request_id: str, timer_id: str, action: str, seconds: int | None) -> dict[str, int]:
+    async def action(self, request_id: str, timer_id: str, action: str, seconds: int | None) -> dict[str, int]:
         """Perform one exact-ID mutation; retries reuse the cached result."""
+        async with self._action_lock:
+            return await self._apply_action(request_id, timer_id, action, seconds)
+
+    async def _apply_action(self, request_id: str, timer_id: str, action: str, seconds: int | None) -> dict[str, int]:
         if request_id in self._request_results:
             return self._request_results[request_id]
         if action == "dismiss":
@@ -184,27 +187,11 @@ class VoiceTimerAdapter:
             if timer is None or timer.device_id != self.device_id or timer.conversation_command:
                 raise VoiceBridgeError("timer_not_found", "Timer was not found")
             try:
-                if action == "pause":
-                    self._override = "paused"
-                    manager.pause_timer(timer_id)
-                elif action == "resume":
-                    self._override = "resumed"
-                    manager.unpause_timer(timer_id)
-                elif action == "cancel":
-                    manager.cancel_timer(timer_id)
-                elif action == "add":
-                    manager.add_time(timer_id, seconds)
-                elif action == "subtract":
-                    manager.remove_time(timer_id, seconds)
-                else:
-                    raise VoiceBridgeError("invalid_timer_action", "Invalid timer action")
+                await _mutate_timer(manager, timer_id, action, seconds)
             except VoiceBridgeError:
                 raise
             except Exception as err:
                 raise VoiceBridgeError("timer_not_found", "Timer was not found") from err
-            finally:
-                # A manager no-op (already paused) fires no handler event.
-                self._override = None
             if action == "cancel":
                 self._active.pop(timer_id, None)
         result = {"config_revision": self.device.config_revision, "timer_revision": self.device.timer_revision}
@@ -212,6 +199,27 @@ class VoiceTimerAdapter:
         while len(self._request_results) > 128:
             self._request_results.popitem(last=False)
         return result
+
+
+async def _mutate_timer(manager: Any, timer_id: str, action: str, seconds: int | None) -> None:
+    """Core 2026.12 uses coroutines and a signed duration for time changes."""
+    if action in ("add", "subtract") and seconds is not None:
+        if hasattr(manager, "async_add_time"):
+            delta = seconds if action == "add" else -seconds
+            await manager.async_add_time(timer_id, timedelta(seconds=delta))
+        elif action == "add":
+            manager.add_time(timer_id, seconds)
+        else:
+            manager.remove_time(timer_id, seconds)
+        return
+
+    method = {"pause": "pause_timer", "resume": "unpause_timer", "cancel": "cancel_timer"}.get(action)
+    if method is None:
+        raise VoiceBridgeError("invalid_timer_action", "Invalid timer action")
+    if async_method := getattr(manager, f"async_{method}", None):
+        await async_method(timer_id)
+    else:
+        getattr(manager, method)(timer_id)
 
 
 def _device_identity(hass: HomeAssistant, device_id: str, fallback: str) -> tuple[str, str | None]:

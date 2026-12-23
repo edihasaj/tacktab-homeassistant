@@ -86,7 +86,7 @@ async def test_assist_slot_never_starts_a_provider_session():
 
 async def test_entry_setup_keeps_saved_openai_key_and_slots(hass, monkeypatch):
     import custom_components.tacktab as integration
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
     from custom_components.tacktab import async_setup_entry
 
     slots = {"primary": {"mode": "assist", "provider": "xai", "model": "grok-voice-3.0", "voice": "eve"}}

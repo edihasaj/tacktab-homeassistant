@@ -9,7 +9,7 @@ import pytest
 from homeassistant.const import ATTR_ENTITY_ID, STATE_OFF, STATE_ON
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.tacktab.api import TacktabClient, TacktabError
 from custom_components.tacktab.const import DOMAIN
@@ -183,7 +183,7 @@ async def test_short_poll_gaps_keep_state_then_long_gaps_go_unavailable(
     """A missed Wi-Fi poll must not flip the tablet to unavailable."""
     from datetime import timedelta
 
-    from pytest_homeassistant_custom_component.common import async_fire_time_changed
+    from pytest_homeassistant.common import async_fire_time_changed
 
     entry = await _setup(hass, aioclient_mock)
     coordinator = entry.runtime_data

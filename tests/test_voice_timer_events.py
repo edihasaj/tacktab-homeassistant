@@ -5,7 +5,7 @@ from __future__ import annotations
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import intent
 from homeassistant.setup import async_setup_component
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.tacktab.const import DOMAIN
 from custom_components.tacktab.voice_setup import VOICE_ENTRY_KEY, VOICE_ENTRY_PLATFORM, VOICE_ENTRY_SLOTS
@@ -91,11 +91,11 @@ async def test_timer_events_cover_the_full_lifecycle(hass: HomeAssistant) -> Non
     assert started["device_name"] == "Hallway tablet"
     assert isinstance(started["seconds_left"], int)
 
-    adapter.action("pause-1", timer_id, "pause", None)
+    await adapter.action("pause-1", timer_id, "pause", None)
     await hass.async_block_till_done()
-    adapter.action("resume-1", timer_id, "resume", None)
+    await adapter.action("resume-1", timer_id, "resume", None)
     await hass.async_block_till_done()
-    adapter.action("add-1", timer_id, "add", 30)
+    await adapter.action("add-1", timer_id, "add", 30)
     await hass.async_block_till_done()
     assert [event["event_type"] for event in events] == ["started", "paused", "resumed", "updated"]
     assert events[1]["is_active"] is False
@@ -110,14 +110,14 @@ async def test_timer_events_cover_the_full_lifecycle(hass: HomeAssistant) -> Non
     assert finished["is_active"] is False
     assert finished["total_seconds"] == 120
 
-    adapter.action("dismiss-1", timer_id, "dismiss", None)
+    await adapter.action("dismiss-1", timer_id, "dismiss", None)
     await hass.async_block_till_done()
     assert events[-1]["event_type"] == "dismissed"
     assert events[-1]["timer_id"] == timer_id
 
     second = await _start_timer(hass, device, seconds=60, name="Bread")
     await hass.async_block_till_done()
-    adapter.action("cancel-1", second, "cancel", None)
+    await adapter.action("cancel-1", second, "cancel", None)
     await hass.async_block_till_done()
     assert [event["event_type"] for event in events[-2:]] == ["started", "cancelled"]
     assert events[-1]["timer_id"] == second
@@ -148,10 +148,10 @@ async def test_repeated_and_replayed_handler_calls_do_not_duplicate_events(hass:
     assert [event["event_type"] for event in events] == ["started", "finished"]
 
     # Dismiss is the one later transition for the same timer, and is idempotent.
-    adapter.action("dismiss-1", timer_id, "dismiss", None)
+    await adapter.action("dismiss-1", timer_id, "dismiss", None)
     with_dismiss = list(events)
     assert with_dismiss[-1]["event_type"] == "dismissed"
-    assert adapter.action("dismiss-1", timer_id, "dismiss", None) == adapter._request_results["dismiss-1"]
+    assert await adapter.action("dismiss-1", timer_id, "dismiss", None) == adapter._request_results["dismiss-1"]
     await hass.async_block_till_done()
     assert events == with_dismiss
 
@@ -163,10 +163,10 @@ async def test_repeated_pause_and_resume_noops_do_not_duplicate_events(hass: Hom
     hass.bus.async_listen(TIMER_EVENT, _recorder(events))
     adapter: VoiceTimerAdapter = device.timer_adapter
     timer_id = await _start_timer(hass, device)
-    adapter.action("pause-1", timer_id, "pause", None)
-    adapter.action("pause-2", timer_id, "pause", None)
-    adapter.action("resume-1", timer_id, "resume", None)
-    adapter.action("resume-2", timer_id, "resume", None)
+    await adapter.action("pause-1", timer_id, "pause", None)
+    await adapter.action("pause-2", timer_id, "pause", None)
+    await adapter.action("resume-1", timer_id, "resume", None)
+    await adapter.action("resume-2", timer_id, "resume", None)
     await hass.async_block_till_done()
     assert [event["event_type"] for event in events] == ["started", "paused", "resumed"]
 
@@ -213,13 +213,13 @@ async def test_reload_mid_timer_seeds_active_state_and_original_duration(hass: H
     try:
         # A Core pause outside the adapter (a voice intent or the UI) has no
         # adapter override; only the seeded prior state can label it "paused".
-        manager.pause_timer(timer_id)
+        await manager.async_pause_timer(timer_id)
         await hass.async_block_till_done()
         assert manager.timers[timer_id].is_active is False
         assert [event["event_type"] for event in events] == ["started", "paused"]
 
-        reloaded.action("resume-after-reload", timer_id, "resume", None)
-        reloaded.action("add-after-reload", timer_id, "add", 30)
+        await reloaded.action("resume-after-reload", timer_id, "resume", None)
+        await reloaded.action("add-after-reload", timer_id, "add", 30)
         await hass.async_block_till_done()
         assert [event["event_type"] for event in events] == ["started", "paused", "resumed", "updated"]
         assert manager.timers[timer_id].created_seconds == 150
@@ -249,7 +249,7 @@ async def test_replayed_updated_after_pause_is_deduplicated(hass: HomeAssistant)
     hass.bus.async_listen(TIMER_EVENT, _recorder(events))
     adapter: VoiceTimerAdapter = device.timer_adapter
     timer_id = await _start_timer(hass, device)
-    adapter.action("pause-1", timer_id, "pause", None)
+    await adapter.action("pause-1", timer_id, "pause", None)
     await hass.async_block_till_done()
     assert [event["event_type"] for event in events] == ["started", "paused"]
 
@@ -268,7 +268,7 @@ async def test_reload_after_add_time_recovers_original_duration(hass: HomeAssist
     timer_id = await _start_timer(hass, device)
     manager = hass.data["intent.timer"]
     adapter: VoiceTimerAdapter = device.timer_adapter
-    adapter.action("add-before-reload", timer_id, "add", 30)
+    await adapter.action("add-before-reload", timer_id, "add", 30)
     await hass.async_block_till_done()
     assert manager.timers[timer_id].created_seconds == 150
     assert events[-1]["total_seconds"] == 120
@@ -279,7 +279,7 @@ async def test_reload_after_add_time_recovers_original_duration(hass: HomeAssist
     reloaded.async_start()
     device.timer_adapter = reloaded
     try:
-        manager.pause_timer(timer_id)
+        await manager.async_pause_timer(timer_id)
         await hass.async_block_till_done()
         assert [event["event_type"] for event in events] == ["started", "updated", "paused"]
         assert events[-1]["total_seconds"] == 120
@@ -287,3 +287,42 @@ async def test_reload_after_add_time_recovers_original_duration(hass: HomeAssist
         assert events[-1]["seconds_left"] > 120
     finally:
         reloaded.close()
+
+
+async def test_retried_add_waits_for_the_first_mutation(hass: HomeAssistant, monkeypatch) -> None:
+    """Two requests arriving during an asynchronous Core update only add time once."""
+    import asyncio
+
+    device = await _device(hass)
+    timer_id = await _start_timer(hass, device)
+    manager = hass.data["intent.timer"]
+    original = manager.async_add_time
+    calls = []
+
+    async def delayed(timer_id, duration):
+        calls.append((timer_id, duration.total_seconds()))
+        await asyncio.sleep(0)
+        await original(timer_id, duration)
+
+    monkeypatch.setattr(manager, "async_add_time", delayed)
+    results = await asyncio.gather(
+        device.timer_adapter.action("same", timer_id, "add", 30),
+        device.timer_adapter.action("same", timer_id, "add", 30),
+    )
+    assert results[0] == results[1]
+    assert calls == [(timer_id, 30)]
+
+
+async def test_legacy_manager_uses_separate_add_and_remove_methods() -> None:
+    from unittest.mock import Mock
+
+    from custom_components.tacktab.voice_timers import _mutate_timer
+
+    manager = Mock(spec=["pause_timer", "unpause_timer", "cancel_timer", "add_time", "remove_time"])
+    for action in ("pause", "resume", "add", "subtract", "cancel"):
+        await _mutate_timer(manager, "tea", action, 12 if action in ("add", "subtract") else None)
+    manager.pause_timer.assert_called_once_with("tea")
+    manager.unpause_timer.assert_called_once_with("tea")
+    manager.add_time.assert_called_once_with("tea", 12)
+    manager.remove_time.assert_called_once_with("tea", 12)
+    manager.cancel_timer.assert_called_once_with("tea")

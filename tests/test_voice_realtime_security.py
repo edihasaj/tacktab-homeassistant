@@ -56,3 +56,23 @@ async def test_bootstrap_initializer_is_singleton_and_defaults_http_trust_off(ha
     assert first is second
     assert first.data["voice_bridge_bootstrap"] is True
     assert first.options.get("realtime_trusted_local_http", False) is False
+
+
+def test_wrapped_socket_uses_the_server_request_and_rejects_missing_transport():
+    class Handler:
+        def __init__(self, request):
+            self._request = request
+
+        def send(self, message):
+            pass
+
+    bootstrap = SimpleNamespace(data={"voice_bridge_bootstrap": True, "realtime_trusted_local_http": True})
+    hass = SimpleNamespace(config_entries=Entries([bootstrap]))
+    tablet = SimpleNamespace(data={})
+    request = SimpleNamespace(secure=False, remote="8.8.8.8")
+    connection = SimpleNamespace(_send_message=Handler(request).send, remote="127.0.0.1", secure=True)
+    assert not key_transport_allowed(hass, connection, tablet)
+    request.secure = True
+    assert key_transport_allowed(hass, connection, tablet)
+    connection._send_message = Handler(None).send
+    assert not key_transport_allowed(hass, connection, tablet)

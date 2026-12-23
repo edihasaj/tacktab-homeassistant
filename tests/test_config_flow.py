@@ -10,7 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 from homeassistant.setup import async_setup_component
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.tacktab.const import DOMAIN
 from custom_components.tacktab.voice_setup import VOICE_BOOTSTRAP_KEY
@@ -177,7 +177,7 @@ async def test_reauth_updates_password(hass: HomeAssistant, aioclient_mock) -> N
 
 async def test_bootstrap_options_flow_keeps_the_trusted_local_http_choice(hass) -> None:
     """Saving the options form must not wipe the option it just stored."""
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
 
     from custom_components.tacktab.voice_setup import VOICE_BOOTSTRAP_KEY
 

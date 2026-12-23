@@ -206,8 +206,8 @@ https://tacktab.com/api/. You can call it from anything else too.
 ## Development
 
 ```sh
-uv sync --group test
-uv run pytest
+uv sync --locked --group test
+uv run --locked --group test pytest -q -p no:logging
 ```
 
 ## License

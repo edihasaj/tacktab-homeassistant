@@ -17,9 +17,11 @@ STATUS = {
 ENTRY_DATA = {CONF_HOST: HOST, CONF_PORT: PORT, CONF_PASSWORD: "s3cret-pw"}
 
 
-@pytest.fixture(autouse=True)
-def auto_enable_custom_integrations(enable_custom_integrations):
-    yield
+# The official pytest-homeassistant plugin shares tests/testing_config by
+# default; tests setting up assist_pipeline need a writable config dir.
+@pytest.fixture
+def hass_config_dir(hass_tmp_config_dir: str) -> str:
+    return hass_tmp_config_dir
 
 
 @pytest.fixture(autouse=True)

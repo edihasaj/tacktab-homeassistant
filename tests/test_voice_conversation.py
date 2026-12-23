@@ -119,7 +119,7 @@ async def test_until_restart_never_expires(hass: HomeAssistant) -> None:
 
 
 async def test_long_retention_refreshes_the_chat_session_past_homeassistants_five_minutes(hass: HomeAssistant) -> None:
-    with chat_session.async_get_chat_session(hass) as session:
+    with chat_session.async_get_chat_session(hass, context=None) as session:
         conversation_id = session.conversation_id
     clock = _Clock(hass, "15_minutes")
     clock.satellite._conversation_id = conversation_id
