@@ -25,3 +25,10 @@ asyncio_default_fixture_loop_scope = "function"
 addopts = "-p no:respx"
 pythonpath = ["."]
 testpaths = ["tests"]
+
+[tool.uv]
+# Test environment only; the integration ships no requirements. No orjson release
+# fixes its memory-safety advisories. Home Assistant already depends on
+# meteorjson[orjson], the patched fork that serves `import orjson`, so leave the
+# unpatched package out. Drop this once orjson has a fix.
+exclude-dependencies = ["orjson"]
