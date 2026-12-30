@@ -9,6 +9,9 @@ Tacktab finds its way into Home Assistant by itself: with the remote control API
 on, the tablet advertises itself on your network and Home Assistant offers to add
 it. You only type the API password.
 
+For guided setup instructions that an AI agent can follow, see
+[Tacktab's setup guide](https://tacktab.com/agent-ready.md).
+
 ## What you get
 
 | Entity | What it does |
